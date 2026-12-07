@@ -8,7 +8,7 @@ import { MaterialTemplate } from "@/models/MaterialTemplate";
 import { SurveyTemplate } from "@/models/SurveyTemplate";
 import { requireAdmin } from "@/lib/admin-auth";
 import { ALL_SUBJECTS, type Subject } from "@/models/User";
-import { sanitizeDisabledTopics } from "@/lib/topics";
+import { sanitizeDisabledTopics, sanitizeEnabledTopics } from "@/lib/topics";
 
 function sanitizeSubjects(input: unknown): Subject[] {
   if (!Array.isArray(input)) return [];
@@ -57,6 +57,10 @@ export async function PATCH(
       // pruned, so re-enabling a subject restores the topic choices made for it.
       school.disabledTopics = sanitizeDisabledTopics(body.disabledTopics);
     }
+    if (body.enabledTopics !== undefined) {
+      // Only default-closed topics are kept: see sanitizeEnabledTopics.
+      school.enabledTopics = sanitizeEnabledTopics(body.enabledTopics);
+    }
     if (typeof body.active === "boolean") {
       school.active = body.active;
     }
@@ -69,6 +73,7 @@ export async function PATCH(
       code: school.code,
       enabledSubjects: school.enabledSubjects,
       disabledTopics: school.disabledTopics,
+      enabledTopics: school.enabledTopics,
       active: school.active,
     });
   } catch (err) {

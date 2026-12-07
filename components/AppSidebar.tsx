@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { Box, Clock, Loader2, LogOut, MessageSquare, Sparkles, Share2, Timer, Trash2, Variable, Zap } from "lucide-react";
+import { Box, Clock, Loader2, LogOut, MessageSquare, Plus, Sparkles, Share2, Timer, Trash2, Variable, Zap } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/components/AuthProvider";
 import { DiagramShareDialog } from "@/components/DiagramShareDialog";
+import { CustomToolsSidebar } from "@/components/CustomToolsSidebar";
 import { useToolbox, toolIconMap } from "@/contexts/ToolboxContext";
 import { toolDisplayName, toolGroupDisplayName } from "@/lib/math-tool-labels";
 import {
@@ -62,6 +63,7 @@ import { COMMON_COPY } from "@/lib/i18n/common";
 const COPY = defineCopy({
   "zh-Hant": {
     newDiagram: "新圖解",
+    newCustomTool: "新增工具",
     newChat: "+ 新聊天",
     addQuestion: "加入題目",
     addNewQuestion: "+ Add New Question",
@@ -101,6 +103,7 @@ const COPY = defineCopy({
   },
   en: {
     newDiagram: "New diagram",
+    newCustomTool: "New tool",
     newChat: "+ New Chat",
     addQuestion: "Add a question",
     addNewQuestion: "+ Add New Question",
@@ -248,6 +251,8 @@ export function AppSidebar() {
   const isMathDashboard = pathname.startsWith('/math/dashboard');
   /** AI 生成圖解 — its own topic, with 圖解生成記錄 inline in this sidebar. */
   const isMathDiagram = pathname.startsWith('/math/diagram');
+  /** 老師自訂工具 — its tool list lives in CustomToolsSidebar. */
+  const isMathCustomTools = pathname.startsWith('/math/custom-tools');
   const isChineseScenery = pathname.startsWith('/chinese/scenery');
   const isChineseCharacter = pathname.startsWith('/chinese/character');
   const isChineseLinZexu = pathname.startsWith('/chinese/lin-zexu');
@@ -568,6 +573,19 @@ export function AppSidebar() {
               {copy.newDiagram}
             </Button>
           )
+        ) : isMathCustomTools ? (
+          // 老師自訂工具: only a teacher creates tools; a pupil opens shared ones
+          // from the list below.
+          isTeacher && (
+            <Button
+              className="mt-4 w-full gap-2 bg-[#ea580c] text-white hover:bg-[#c2410c]"
+              size="lg"
+              onClick={() => window.dispatchEvent(new CustomEvent('custom-tools:new'))}
+            >
+              <Plus className="size-4" />
+              {copy.newCustomTool}
+            </Button>
+          )
         ) : (
         <Button
           className={`mt-4 w-full ${
@@ -821,6 +839,11 @@ export function AppSidebar() {
           </SidebarGroup>
         )}
 
+        {/* 老師自訂工具 — the teacher's own tools, or those shared with the pupil */}
+        {isMathCustomTools && user && (
+          <CustomToolsSidebar isTeacher={isTeacher} locale={sidebarLocale} />
+        )}
+
         {/* English Chat History — inline in sidebar */}
         {isEnglishDashboard && (
           <SidebarGroup>
@@ -945,7 +968,7 @@ export function AppSidebar() {
         {/* History trigger — hidden where an inline list already shows it
             (Chinese / Science / Humanities / English 聊天記錄, and the 圖解生成記錄
             on the AI 生成圖解 page, which keeps no 提問記錄 of its own) */}
-        {!isChineseLikeChat && !isEnglishDashboard && !isMathDiagram && (
+        {!isChineseLikeChat && !isEnglishDashboard && !isMathDiagram && !isMathCustomTools && (
         <Sheet>
           <SheetTrigger
             render={

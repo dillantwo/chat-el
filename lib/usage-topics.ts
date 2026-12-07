@@ -22,6 +22,7 @@ export const USAGE_TOPICS: TopicMeta[] = [
   // 數學科
   { key: "math-tutor", subject: "math", label: "數學導師對話" },
   { key: "ai-diagram", subject: "math", label: "AI 生成圖解對話" },
+  { key: "custom-tools", subject: "math", label: "老師自訂工具對話" },
   { key: "question-classify", subject: "math", label: "題目分類" },
   { key: "tool-recommend", subject: "math", label: "工具推薦" },
   { key: "tool-params", subject: "math", label: "工具參數提取" },

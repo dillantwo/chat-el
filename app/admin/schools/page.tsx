@@ -25,7 +25,12 @@ import {
 } from "@/components/ui/dialog";
 import { SUBJECTS, subjectAccent, type SubjectValue } from "@/lib/subjects";
 import { StatusBadge, SubjectBadgeList } from "@/components/admin/badges";
-import { SUBJECT_TOPICS, topicKey } from "@/lib/topics";
+import {
+  DEFAULT_CLOSED_TOPIC_KEYS,
+  SUBJECT_TOPICS,
+  effectiveDisabledTopics,
+  topicKey,
+} from "@/lib/topics";
 import { basePath } from "@/lib/utils";
 
 interface SchoolRow {
@@ -35,6 +40,8 @@ interface SchoolRow {
   enabledSubjects: string[];
   /** `subject:topic` keys this school has closed. Everything else is open. */
   disabledTopics: string[];
+  /** Default-closed (測試中) topics opened for this school. */
+  enabledTopics: string[];
   active: boolean;
   userCount: number;
 }
@@ -54,7 +61,10 @@ export default function SchoolsPage() {
   // Stored as a blocklist to match the database: an empty list means every topic
   // of the enabled subjects is open.
   const [disabledTopics, setDisabledTopics] = useState<string[]>([]);
+  // The exception: 測試中 topics are closed unless listed here.
+  const [enabledTopics, setEnabledTopics] = useState<string[]>([]);
   const [active, setActive] = useState(true);
+  const closedTopics = effectiveDisabledTopics(disabledTopics, enabledTopics);
 
   async function load() {
     setLoading(true);
@@ -74,9 +84,11 @@ export default function SchoolsPage() {
     setEditing(null);
     setName("");
     setCode("");
-    // A new school starts with every subject and every topic open.
+    // A new school starts with every subject and every released topic open;
+    // 測試中 topics stay closed until ticked.
     setSubjects(SUBJECTS.map((s) => s.value));
     setDisabledTopics([]);
+    setEnabledTopics([]);
     setActive(true);
     setError(null);
     setDialogOpen(true);
@@ -88,6 +100,7 @@ export default function SchoolsPage() {
     setCode(s.code);
     setSubjects(s.enabledSubjects);
     setDisabledTopics(s.disabledTopics ?? []);
+    setEnabledTopics(s.enabledTopics ?? []);
     setActive(s.active);
     setError(null);
     setDialogOpen(true);
@@ -101,9 +114,10 @@ export default function SchoolsPage() {
 
   function toggleTopic(subject: string, topic: string) {
     const key = topicKey(subject, topic);
-    setDisabledTopics((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-    );
+    // A 測試中 topic is opened through the allowlist; any other topic is closed
+    // through the blocklist.
+    const setList = DEFAULT_CLOSED_TOPIC_KEYS.includes(key) ? setEnabledTopics : setDisabledTopics;
+    setList((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
   async function save() {
@@ -122,6 +136,7 @@ export default function SchoolsPage() {
           code,
           enabledSubjects: subjects,
           disabledTopics,
+          enabledTopics,
           active,
         }),
       });
@@ -199,6 +214,19 @@ export default function SchoolsPage() {
                           已關閉 {s.disabledTopics.length} 個主題
                         </Badge>
                       )}
+                      {(() => {
+                        const testing = (s.enabledTopics ?? []).filter((k) =>
+                          DEFAULT_CLOSED_TOPIC_KEYS.includes(k),
+                        );
+                        return testing.length > 0 ? (
+                          <Badge
+                            variant="outline"
+                            className="border-sky-300 bg-sky-100 text-sky-700"
+                          >
+                            已開放 {testing.length} 個測試主題
+                          </Badge>
+                        ) : null;
+                      })()}
                     </div>
                   </TableCell>
                   <TableCell className="px-4 py-3 font-medium tabular-nums">
@@ -290,7 +318,7 @@ export default function SchoolsPage() {
               <div className="space-y-2">
                 <Label>開放主題</Label>
                 <p className="text-xs text-muted-foreground">
-                  取消勾選的主題不會在該科目頁面出現，學生和老師也無法直接開啟。
+                  取消勾選的主題不會在該科目頁面出現，學生和老師也無法直接開啟。標有「測試中」的主題預設關閉，只有在這裏開啟的學校才看得到。
                 </p>
                 <div className="max-h-64 space-y-3 overflow-y-auto rounded-md border p-3">
                   {SUBJECTS.filter((s) => subjects.includes(s.value)).map((s) => {
@@ -312,7 +340,7 @@ export default function SchoolsPage() {
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {(SUBJECT_TOPICS[s.value as SubjectValue] ?? []).map((t) => {
-                            const on = !disabledTopics.includes(topicKey(s.value, t.key));
+                            const on = !closedTopics.includes(topicKey(s.value, t.key));
                             return (
                               <button
                                 key={t.key}
@@ -336,6 +364,11 @@ export default function SchoolsPage() {
                                 }
                               >
                                 {t.label}
+                                {t.defaultClosed && (
+                                  <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700 inline-block">
+                                    測試中
+                                  </span>
+                                )}
                               </button>
                             );
                           })}

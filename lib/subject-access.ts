@@ -6,7 +6,7 @@ import { connectDB } from "@/lib/mongodb";
 import { getSession } from "@/lib/session";
 import { User, ALL_SUBJECTS, type Subject, type UserRole } from "@/models/User";
 import { School } from "@/models/School";
-import { SUBJECT_TOPICS, topicKey } from "@/lib/topics";
+import { SUBJECT_TOPICS, effectiveDisabledTopics, topicKey } from "@/lib/topics";
 
 /**
  * Authorization for the subject areas (/math, /chinese, /english, /science,
@@ -23,7 +23,9 @@ import { SUBJECT_TOPICS, topicKey } from "@/lib/topics";
  *  2. the subject is in `User.subjects` (per-user grant).
  *
  * One level down, a topic is open unless the school listed it in
- * `School.disabledTopics` (a blocklist, so new topics default to open).
+ * `School.disabledTopics` (a blocklist, so new topics default to open). The
+ * exception is a topic marked `defaultClosed` in lib/topics.ts, which stays
+ * closed until its key is in `School.enabledTopics`.
  *
  * Admins are global, have no school, and bypass all of these checks.
  */
@@ -51,6 +53,7 @@ type UserPermissionDoc = {
 type SchoolPermissionDoc = {
   enabledSubjects?: Subject[];
   disabledTopics?: string[];
+  enabledTopics?: string[];
   active?: boolean;
 };
 
@@ -94,7 +97,7 @@ async function loadSubjectAccess(): Promise<SubjectAccess> {
   }
 
   const school = await School.findById(user.school)
-    .select({ enabledSubjects: 1, disabledTopics: 1, active: 1 })
+    .select({ enabledSubjects: 1, disabledTopics: 1, enabledTopics: 1, active: 1 })
     .lean<SchoolPermissionDoc | null>();
 
   if (!school) {
@@ -112,7 +115,9 @@ async function loadSubjectAccess(): Promise<SubjectAccess> {
     role: user.role,
     schoolId: String(user.school),
     subjects: (user.subjects ?? []).filter((s) => enabled.includes(s)),
-    disabledTopics: school.disabledTopics ?? [],
+    // Folds in the default-closed topics this school was not opened for, so
+    // every check below keeps reading a single blocklist.
+    disabledTopics: effectiveDisabledTopics(school.disabledTopics, school.enabledTopics),
   };
 }
 

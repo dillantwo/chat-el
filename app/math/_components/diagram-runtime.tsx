@@ -518,8 +518,20 @@ export function markTargetInPristineHtml(
  * and a later targeted edit never sees them in `currentHtml`.
  */
 export function injectInspector(html: string | undefined): string | undefined {
+  return injectScripts(html, `${FULLSCREEN_SHIM}${CHART_SIZING_FIX}${INSPECTOR_SCRIPT}`);
+}
+
+/**
+ * Only the fullscreen shim, for 老師自訂工具: those tools are the teacher's own
+ * HTML, so they run as written (no chart resizing, no element inspector), but a
+ * fullscreen button inside one should still work on iPad.
+ */
+export function injectFullscreenShim(html: string | undefined): string | undefined {
+  return injectScripts(html, FULLSCREEN_SHIM);
+}
+
+function injectScripts(html: string | undefined, scripts: string): string | undefined {
   if (!html) return undefined;
-  const scripts = `${FULLSCREEN_SHIM}${CHART_SIZING_FIX}${INSPECTOR_SCRIPT}`;
   if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${scripts}</body>`);
   if (/<\/html>/i.test(html)) return html.replace(/<\/html>/i, `${scripts}</html>`);
   return html + scripts;

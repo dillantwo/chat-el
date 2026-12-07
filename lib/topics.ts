@@ -23,6 +23,14 @@ export interface TopicDef {
   labelEn: string;
   /** Path prefix owned by this topic, used for the server-side guard. */
   route: string;
+  /**
+   * Closed for every school until an admin opens it in 學校管理, for topics
+   * still being tried out. Such a topic is opened through
+   * `School.enabledTopics` instead of the usual blocklist. Remove the flag to
+   * release it: it then follows `disabledTopics` like any other topic, open by
+   * default.
+   */
+  defaultClosed?: boolean;
 }
 
 export const SUBJECT_TOPICS: Record<SubjectValue, TopicDef[]> = {
@@ -38,6 +46,14 @@ export const SUBJECT_TOPICS: Record<SubjectValue, TopicDef[]> = {
       label: "AI 生成圖解",
       labelEn: "AI Diagram Generator",
       route: "/math/diagram",
+    },
+    {
+      key: "custom-tools",
+      label: "老師自訂工具",
+      labelEn: "Teacher Tools",
+      route: "/math/custom-tools",
+      // Being tested: only the schools an admin picks can see it.
+      defaultClosed: true,
     },
     {
       key: "pre-post-test",
@@ -232,4 +248,48 @@ export function isTopicKey(value: unknown): boolean {
 export function sanitizeDisabledTopics(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
   return [...new Set(input.filter(isTopicKey) as string[])];
+}
+
+/** `subject:topic` keys of the topics marked `defaultClosed`. */
+export const DEFAULT_CLOSED_TOPIC_KEYS: string[] = Object.entries(SUBJECT_TOPICS).flatMap(
+  ([subject, topics]) => topics.filter((t) => t.defaultClosed).map((t) => topicKey(subject, t.key)),
+);
+
+/**
+ * Clean an admin-supplied allowlist. Only default-closed topics belong in it,
+ * so a key for any other topic, or for one that has since been released, is
+ * dropped rather than stored.
+ */
+export function sanitizeEnabledTopics(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return [
+    ...new Set(
+      input.filter(
+        (k): k is string => typeof k === "string" && DEFAULT_CLOSED_TOPIC_KEYS.includes(k),
+      ),
+    ),
+  ];
+}
+
+/**
+ * Every topic a school cannot open: what it closed itself, plus each
+ * default-closed topic an admin has not opened for it. This is the list the
+ * access checks in lib/subject-access.ts and the 學校管理 dialog both read.
+ */
+export function effectiveDisabledTopics(
+  disabledTopics: readonly string[] | undefined,
+  enabledTopics: readonly string[] | undefined,
+): string[] {
+  const enabled = enabledTopics ?? [];
+  // For a default-closed topic only the allowlist counts. A blocklist entry
+  // left over from before the topic was marked (or from the admin dialog
+  // closing it the old way) would otherwise keep it shut with no switch in
+  // 學校管理 able to open it.
+  const closed = new Set(
+    (disabledTopics ?? []).filter((key) => !DEFAULT_CLOSED_TOPIC_KEYS.includes(key)),
+  );
+  for (const key of DEFAULT_CLOSED_TOPIC_KEYS) {
+    if (!enabled.includes(key)) closed.add(key);
+  }
+  return [...closed];
 }

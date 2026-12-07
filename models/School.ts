@@ -17,6 +17,12 @@ export interface ISchool extends Document {
    * migration and a topic added to the code later is open by default.
    */
   disabledTopics: string[];
+  /**
+   * The exception to the blocklist: topics marked `defaultClosed` in
+   * lib/topics.ts (still being tested) are closed everywhere unless their key
+   * is listed here. Keys of any other topic are ignored.
+   */
+  enabledTopics: string[];
   /** Whether the school is active. Disabled schools block all their users. */
   active: boolean;
   createdAt: Date;
@@ -41,6 +47,10 @@ const SchoolSchema = new Schema<ISchool>(
     // Free-form strings on purpose: the valid set lives in lib/topics.ts and is
     // validated in the admin route, so adding a topic needs no schema change.
     disabledTopics: {
+      type: [String],
+      default: [],
+    },
+    enabledTopics: {
       type: [String],
       default: [],
     },

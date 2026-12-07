@@ -68,19 +68,33 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
 /**
  * Picks the classes a saved AI 生成圖解 is shared with, or stops sharing it.
  * Mount it only while open, so every opening starts from the saved state.
+ *
+ * 老師自訂工具 reuses it through `endpoints` and `description`: both GET a
+ * `{ classes, selectedClassIds, sharedWithStudents }` body and PATCH
+ * `{ sharedWithStudents, classIds }`.
  */
 export function DiagramShareDialog({
   toolKey,
   diagramTitle,
   onClose,
   onChanged,
+  endpoints,
+  description,
 }: {
   toolKey: string;
   diagramTitle?: string | null;
   onClose: () => void;
   onChanged: (sharedWithStudents: boolean) => void;
+  /** Defaults to the AI 生成圖解 endpoints under /api/html-content. */
+  endpoints?: { load: string; save: string };
+  /** Replaces the dialog's explanation, which otherwise talks about 圖解. */
+  description?: string;
 }) {
   const copy = useCopy(COPY);
+  const loadUrl =
+    endpoints?.load ??
+    `${basePath}/api/html-content/share-classes?toolKey=${encodeURIComponent(toolKey)}`;
+  const saveUrl = endpoints?.save ?? `${basePath}/api/html-content`;
   const [classes, setClasses] = useState<ShareClass[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [isShared, setIsShared] = useState(false);
@@ -91,10 +105,7 @@ export function DiagramShareDialog({
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(
-          `${basePath}/api/html-content/share-classes?toolKey=${encodeURIComponent(toolKey)}`,
-          { credentials: "include" },
-        );
+        const res = await fetch(loadUrl, { credentials: "include" });
         if (!res.ok) throw new Error(await errorMessage(res, copy.loadFailed));
         const body = (await res.json()) as {
           classes: ShareClass[];
@@ -122,7 +133,7 @@ export function DiagramShareDialog({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`${basePath}/api/html-content`, {
+      const res = await fetch(saveUrl, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -161,7 +172,7 @@ export function DiagramShareDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
+          <DialogDescription>{description ?? copy.description}</DialogDescription>
         </DialogHeader>
 
         <DialogBody>

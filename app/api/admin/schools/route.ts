@@ -4,7 +4,7 @@ import { School } from "@/models/School";
 import { User } from "@/models/User";
 import { requireAdmin } from "@/lib/admin-auth";
 import { ALL_SUBJECTS, type Subject } from "@/models/User";
-import { sanitizeDisabledTopics } from "@/lib/topics";
+import { sanitizeDisabledTopics, sanitizeEnabledTopics } from "@/lib/topics";
 import { isDuplicateKeyError } from "@/lib/duplicate-key";
 
 function sanitizeSubjects(input: unknown): Subject[] {
@@ -35,6 +35,7 @@ export async function GET() {
       code: s.code,
       enabledSubjects: s.enabledSubjects ?? [],
       disabledTopics: s.disabledTopics ?? [],
+      enabledTopics: s.enabledTopics ?? [],
       active: s.active,
       userCount: countMap.get(String(s._id)) ?? 0,
       createdAt: s.createdAt,
@@ -68,6 +69,7 @@ export async function POST(req: NextRequest) {
       code,
       enabledSubjects: sanitizeSubjects(body.enabledSubjects),
       disabledTopics: sanitizeDisabledTopics(body.disabledTopics),
+      enabledTopics: sanitizeEnabledTopics(body.enabledTopics),
       active: body.active !== false,
     });
 
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest) {
         code: school.code,
         enabledSubjects: school.enabledSubjects,
         disabledTopics: school.disabledTopics,
+        enabledTopics: school.enabledTopics,
         active: school.active,
         userCount: 0,
         createdAt: school.createdAt,

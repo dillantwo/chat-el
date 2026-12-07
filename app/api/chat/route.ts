@@ -59,12 +59,16 @@ export async function POST(req: Request) {
       hasQuestion?: boolean;
       chatId?: string;
       /**
-       * Which math topic the caller is on. Only 圖解 sends it, and it cannot be
-       * inferred from `mode`: a student on that page chats in "question" mode
-       * but still belongs to ai-diagram.
+       * Which math topic the caller is on. Only 圖解 and 老師自訂工具 send it, and
+       * it cannot be inferred from `mode`: a student on those pages chats in
+       * "question" mode but still belongs to that topic.
        */
-      topic?: "ai-diagram";
+      topic?: "ai-diagram" | "custom-tools";
     };
+    // Anything else falls back to AI 解題輔助, so a made-up value can never
+    // reach a topic the school has closed.
+    const mathTopic =
+      topic === "ai-diagram" || topic === "custom-tools" ? topic : undefined;
 
     // Get session for token tracking (non-blocking — don't fail if no session)
     const session = await getSession().catch(() => null);
@@ -152,11 +156,12 @@ export async function POST(req: Request) {
     }
 
     // This endpoint is shared by several subjects, so it is gated against the
-    // subject the prompt belongs to. Math has two topics on it: AI 解題輔助 owns
-    // the dashboard, AI 生成圖解 owns /math/diagram and says so explicitly.
+    // subject the prompt belongs to. Math has three topics on it: AI 解題輔助
+    // owns the dashboard, while AI 生成圖解 (/math/diagram) and 老師自訂工具
+    // (/math/custom-tools) say so explicitly.
     const denied =
       subject === "math"
-        ? await requireTopicApi("math", topic === "ai-diagram" ? "ai-diagram" : "ai-problem-solving")
+        ? await requireTopicApi("math", mathTopic ?? "ai-problem-solving")
         : await requireSubjectApi(subject);
     if (denied) return denied;
 
@@ -183,8 +188,8 @@ export async function POST(req: Request) {
         session,
         subject,
         // Same rule as the access check above: only a maths request can claim
-        // ai-diagram. Anything else is derived from the endpoint + subject.
-        topic: subject === "math" && topic === "ai-diagram" ? "ai-diagram" : undefined,
+        // a math topic. Anything else is derived from the endpoint + subject.
+        topic: subject === "math" ? mathTopic : undefined,
         modelName: deploymentName,
         endpoint: "/api/chat",
         usage: await result.usage,

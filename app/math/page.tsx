@@ -1,6 +1,6 @@
 "use client";
 
-import { Calculator, ClipboardList, FolderDown, MessageSquareText, Sparkles } from "lucide-react";
+import { Calculator, ClipboardList, FolderDown, MessageSquareText, Sparkles, Wrench } from "lucide-react";
 import TopicPicker, { type TopicCard } from "@/components/TopicPicker";
 import { useCopy } from "@/components/LocaleProvider";
 import { COMMON_COPY } from "@/lib/i18n/common";
@@ -21,6 +21,13 @@ const COPY = defineCopy<Record<string, TopicText>>({
       studentDescription: "打開老師分享的數學圖解，動手試一試，也可以問 AI 助手。",
       cta: "開始生成圖解",
       studentCta: "打開圖解",
+    },
+    "custom-tools": {
+      label: "老師自訂工具",
+      description: "上傳或編寫 HTML 互動工具，分組整理後分享給本校指定班別的學生。",
+      studentDescription: "打開老師分享的互動工具，動手試一試，也可以問 AI 助手。",
+      cta: "編輯工具",
+      studentCta: "打開工具",
     },
     "pre-post-test": {
       label: "前測-後測",
@@ -52,6 +59,13 @@ const COPY = defineCopy<Record<string, TopicText>>({
       studentDescription: "Open a maths diagram your teacher has shared, try it out, and ask the AI helper about it.",
       cta: "Start making a diagram",
       studentCta: "Open diagrams",
+    },
+    "custom-tools": {
+      label: "Teacher Tools",
+      description: "Upload or write HTML interactive tools, sort them into groups and share them with chosen classes at your school.",
+      studentDescription: "Open an interactive tool your teacher shared, try it out, and ask the AI helper about it.",
+      cta: "Edit tools",
+      studentCta: "Open tools",
     },
     "pre-post-test": {
       label: "Pre / Post Test",
@@ -91,6 +105,14 @@ const topics: Omit<TopicCard, keyof TopicText>[] = [
     href: "/math/diagram",
     icon: Sparkles,
     accent: "#16a34a",
+  },
+  {
+    id: "custom-tools",
+    labelEn: "Teacher Tools",
+    // Teachers author tools here; a pupil only opens what was shared with them.
+    href: "/math/custom-tools",
+    icon: Wrench,
+    accent: "#ea580c",
   },
   {
     id: "pre-post-test",
