@@ -1,4 +1,4 @@
-import { Schema, type Document } from "mongoose";
+import { Schema, type Document, type Types } from "mongoose";
 import { defineModel } from "@/lib/mongoose-model";
 
 interface ISavedMessagePart {
@@ -22,6 +22,14 @@ export interface IHtmlContent extends Document {
   html: string;
   chatMessages: ISavedChatMessage[];
   sharedWithStudents: boolean;
+  /**
+   * The classes a shared 圖解 is shown to, chosen by the teacher from any class
+   * at their school. Absent on records shared before classes could be chosen:
+   * those keep the older rule, "every class the teacher teaches" (see
+   * readScope in app/api/html-content/route.ts). Kept when sharing is turned
+   * off, so sharing again starts from the last choice.
+   */
+  sharedClassIds?: Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,6 +62,9 @@ const HtmlContentSchema = new Schema<IHtmlContent>(
     html: { type: String, required: true },
     chatMessages: { type: [SavedChatMessageSchema], default: [] },
     sharedWithStudents: { type: Boolean, default: false, index: true },
+    // `default: undefined` keeps the field absent until a teacher chooses, which
+    // is how a legacy record is told apart from a choice of no class.
+    sharedClassIds: { type: [Schema.Types.ObjectId], ref: "Class", default: undefined },
   },
   { timestamps: true }
 );

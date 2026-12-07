@@ -24,6 +24,7 @@ import {
   SidebarMenuSubButton,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/components/AuthProvider";
+import { DiagramShareDialog } from "@/components/DiagramShareDialog";
 import { useToolbox, toolIconMap } from "@/contexts/ToolboxContext";
 import { toolDisplayName, toolGroupDisplayName } from "@/lib/math-tool-labels";
 import {
@@ -72,8 +73,8 @@ const COPY = defineCopy({
     diagramHistoryHintTeacher: "已保存的圖解（可分享給學生）",
     diagramHistoryHintStudent: "老師分享給你的圖解",
     sharedPrefix: "已分享 · ",
-    unshareTitle: "已分享給學生，點擊取消",
-    shareTitle: "分享給學生",
+    unshareTitle: "已分享給學生，點擊更改班別或取消分享",
+    shareTitle: "選擇班別分享給學生",
     deleteRecord: "刪除記錄",
     noDiagramsTeacher: "暫無圖解生成記錄",
     noDiagramsStudent: "老師還沒有分享圖解",
@@ -82,7 +83,6 @@ const COPY = defineCopy({
     deleteSharedWarning: "此圖解已分享給學生，刪除後他們亦無法再開啟。",
     cancel: "取消",
     delete: "刪除",
-    shareUpdateFailed: "更新分享狀態失敗，請稍後再試。",
     deleteFailed: "刪除失敗，請稍後再試。",
     chatHistory: "聊天記錄",
     englishChatHistory: "Chat History",
@@ -112,8 +112,8 @@ const COPY = defineCopy({
     diagramHistoryHintTeacher: "Saved diagrams (you can share them with pupils)",
     diagramHistoryHintStudent: "Diagrams your teacher shared with you",
     sharedPrefix: "Shared · ",
-    unshareTitle: "Shared with pupils. Click to stop sharing",
-    shareTitle: "Share with pupils",
+    unshareTitle: "Shared with pupils. Click to change classes or stop sharing",
+    shareTitle: "Choose classes to share with",
     deleteRecord: "Delete",
     noDiagramsTeacher: "No diagrams yet",
     noDiagramsStudent: "Your teacher hasn't shared any diagrams yet",
@@ -122,7 +122,6 @@ const COPY = defineCopy({
     deleteSharedWarning: "This diagram is shared with pupils. Once deleted, they can't open it any more.",
     cancel: "Cancel",
     delete: "Delete",
-    shareUpdateFailed: "Couldn't update sharing. Please try again later.",
     deleteFailed: "Couldn't delete. Please try again later.",
     chatHistory: "Chat history",
     englishChatHistory: "Chat History",
@@ -290,6 +289,8 @@ export function AppSidebar() {
   const [activeDiagramKey, setActiveDiagramKey] = useState<string | null>(null);
   /** The 圖解 awaiting delete confirmation; also drives the confirm dialog. */
   const [pendingDeleteTool, setPendingDeleteTool] = useState<SavedAiTool | null>(null);
+  /** The 圖解 whose 分享 dialog is open. */
+  const [shareTool, setShareTool] = useState<SavedAiTool | null>(null);
   const [deletingTool, setDeletingTool] = useState(false);
   const [deleteToolError, setDeleteToolError] = useState<string | null>(null);
   const [mathChatHistory, setMathChatHistory] = useState<MathChatHistorySummary[]>([]);
@@ -333,19 +334,7 @@ export function AppSidebar() {
       .catch(() => {});
   }, [isMathDiagram, isTeacher, isStudent]);
 
-  async function toggleShareAiTool(toolKey: string, sharedWithStudents: boolean) {
-    try {
-      const res = await fetch(`${basePath}/api/html-content`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toolKey, sharedWithStudents }),
-      });
-      if (!res.ok) throw new Error("Failed to update sharing");
-      fetchSavedAiTools();
-    } catch {
-      alert(copy.shareUpdateFailed);
-    }
-  }
+
 
   function closeDeleteToolDialog() {
     setPendingDeleteTool(null);
@@ -742,7 +731,7 @@ export function AppSidebar() {
                           title={item.sharedWithStudents ? copy.unshareTitle : copy.shareTitle}
                           onClick={(event) => {
                             event.stopPropagation();
-                            void toggleShareAiTool(item.toolKey, !item.sharedWithStudents);
+                            setShareTool(item);
                           }}
                         >
                           <Share2 className="size-3.5" />
@@ -820,6 +809,15 @@ export function AppSidebar() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+
+            {shareTool && (
+              <DiagramShareDialog
+                toolKey={shareTool.toolKey}
+                diagramTitle={shareTool.title}
+                onClose={() => setShareTool(null)}
+                onChanged={() => fetchSavedAiTools()}
+              />
+            )}
           </SidebarGroup>
         )}
 

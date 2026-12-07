@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { ChatAttachmentPreview } from "@/components/ChatAttachmentPreview";
 import { ChatAvatar } from "@/components/ChatAvatar";
+import { DiagramShareDialog } from "@/components/DiagramShareDialog";
 import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +61,6 @@ import { defineCopy, intlLocale } from "@/lib/i18n/config";
 const COPY = defineCopy({
   "zh-Hant": {
     saveFailed: "保存失敗，請稍後再試。",
-    shareFailed: "更新分享狀態失敗，請稍後再試。",
     defaultTitle: "AI 生成圖解",
     generatingTitle: "正在生成圖解",
     showAssistant: "顯示 AI 助手",
@@ -70,8 +70,8 @@ const COPY = defineCopy({
     selectEdit: "選取修改",
     saved: "已保存",
     save: "保存",
-    sharedTitle: "已分享給學生，點擊取消分享",
-    shareTitle: "分享給學生",
+    sharedTitle: "已分享給學生，點擊更改班別或取消分享",
+    shareTitle: "選擇班別分享給學生",
     shared: "已分享",
     share: "分享",
     generating: "AI 正在根據你的要求生成圖解...",
@@ -105,7 +105,6 @@ const COPY = defineCopy({
   },
   en: {
     saveFailed: "Could not save. Please try again later.",
-    shareFailed: "Could not update sharing. Please try again later.",
     defaultTitle: "AI diagram",
     generatingTitle: "Making diagram",
     showAssistant: "Show AI helper",
@@ -115,8 +114,8 @@ const COPY = defineCopy({
     selectEdit: "Select to edit",
     saved: "Saved",
     save: "Save",
-    sharedTitle: "Shared with pupils. Click to stop sharing",
-    shareTitle: "Share with pupils",
+    sharedTitle: "Shared with pupils. Click to change classes or stop sharing",
+    shareTitle: "Choose classes to share with",
     shared: "Shared",
     share: "Share",
     generating: "The AI is making the diagram you asked for...",
@@ -292,6 +291,7 @@ export default function MathDiagramPage() {
   const [hasSaved, setHasSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [saveNameDraft, setSaveNameDraft] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   /** Raw HTML streamed back while the model writes it — shown as a live code feed. */
@@ -829,22 +829,13 @@ export default function MathDiagramPage() {
     }
   }
 
-  /** Share straight from the diagram, so a teacher need not go via the list. */
-  async function toggleShare() {
-    if (!toolKey || !hasSaved) return;
-    const next = !isShared;
-    try {
-      const res = await fetch(`${basePath}/api/html-content`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toolKey, sharedWithStudents: next }),
-      });
-      if (!res.ok) throw new Error("Failed to update sharing");
-      setIsShared(next);
-      window.dispatchEvent(new CustomEvent("diagram:saved"));
-    } catch {
-      alert(copy.shareFailed);
-    }
+  /**
+   * Share straight from the diagram, so a teacher need not go via the list.
+   * The dialog picks the classes and reports back whether it is shared now.
+   */
+  function handleShareChanged(next: boolean) {
+    setIsShared(next);
+    window.dispatchEvent(new CustomEvent("diagram:saved"));
   }
 
   // ── Chat ─────────────────────────────────────────────────────────────────
@@ -1016,7 +1007,7 @@ export default function MathDiagramPage() {
                         type="button"
                         size="sm"
                         variant={isShared ? "default" : "outline"}
-                        onClick={() => void toggleShare()}
+                        onClick={() => setShareDialogOpen(true)}
                         title={isShared ? copy.sharedTitle : copy.shareTitle}
                         className={
                           isShared
@@ -1583,6 +1574,15 @@ export default function MathDiagramPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {shareDialogOpen && toolKey && (
+        <DiagramShareDialog
+          toolKey={toolKey}
+          diagramTitle={title}
+          onClose={() => setShareDialogOpen(false)}
+          onChanged={handleShareChanged}
+        />
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { getSession } from "@/lib/session";
 import { getSubjectAccess, requireTopicApi } from "@/lib/subject-access";
+import { pickShareableClassIds, shareableClasses } from "@/lib/diagram-sharing";
 import { HtmlContent } from "@/models/HtmlContent";
 import { User } from "@/models/User";
 
@@ -106,47 +107,59 @@ export async function POST(req: Request) {
 }
 
 /**
- * The teachers whose shared tools a student may open: same school, and at least
- * one class in common — the same "shares a class" rule that scopes 查看學生數據
- * in lib/teacher-data-access.ts, pointed the other way.
+ * What a student may open among shared tools, in two parts:
  *
- * Derived from the two accounts on each request rather than stamped onto the
- * record at share time. School and class already live on the account, so
- * deriving keeps an existing record's audience correct after a teacher or a
- * student is moved in 用戶管理, and makes removing a class actually revoke
- * access to what was shared through it. It also needs no backfill for the
- * records that were saved before sharing had a scope.
+ *  - Chosen classes (`sharedClassIds` present): the student sits in one of the
+ *    chosen classes, and the author is a teacher at the student's school right
+ *    now. The school check is what stops a teacher who moved school from
+ *    keeping an audience at the old one; the chosen classes were checked
+ *    against the author's school when they were saved.
+ *
+ *  - Legacy records (no `sharedClassIds`, shared before classes could be
+ *    chosen): the older rule, same school and at least one class in common
+ *    with the author, the same "shares a class" rule that scopes 查看學生數據
+ *    in lib/teacher-data-access.ts, pointed the other way. It stays derived
+ *    from the accounts, so moving a teacher or student in 用戶管理 still changes
+ *    who sees these.
  *
  * An empty array is the safe answer for a student with no school or no class:
  * `$in: []` matches nothing, whereas omitting the condition would match
  * everything.
  */
-async function sharingTeacherIds(studentId: string): Promise<string[]> {
+async function studentScope(studentId: string): Promise<Record<string, unknown>> {
+  const nothing = { sharedWithStudents: true, userId: { $in: [] } };
+
   const student = await User.findById(studentId)
     .select({ school: 1, classes: 1 })
     .lean<{ school: mongoose.Types.ObjectId | null; classes?: mongoose.Types.ObjectId[] } | null>();
 
   const classIds = student?.classes ?? [];
-  if (!student?.school || classIds.length === 0) return [];
+  if (!student?.school || classIds.length === 0) return nothing;
 
+  const teachers = await User.find({ role: "teacher", school: student.school })
+    .select({ _id: 1, classes: 1 })
+    .lean<{ _id: mongoose.Types.ObjectId; classes?: mongoose.Types.ObjectId[] }[]>();
+
+  const schoolTeacherIds = teachers.map((t) => String(t._id));
   // A class never spans schools, so the class overlap already implies the
-  // school; matching on it too means a stale class reference cannot reach
-  // across one.
-  const teachers = await User.find({
-    role: "teacher",
-    school: student.school,
-    classes: { $in: classIds },
-  })
-    .select({ _id: 1 })
-    .lean<{ _id: mongoose.Types.ObjectId }[]>();
+  // school; requiring both means a stale class reference cannot reach across one.
+  const sharesClassTeacherIds = teachers
+    .filter((t) => (t.classes ?? []).some((c) => classIds.some((s) => s.equals(c))))
+    .map((t) => String(t._id));
 
-  return teachers.map((teacher) => String(teacher._id));
+  return {
+    sharedWithStudents: true,
+    $or: [
+      { sharedClassIds: { $in: classIds }, userId: { $in: schoolTeacherIds } },
+      { sharedClassIds: { $exists: false }, userId: { $in: sharesClassTeacherIds } },
+    ],
+  };
 }
 
 /**
  * Which saved tools the caller may read:
  *  - teacher → their own, shared or not
- *  - student → shared ones from teachers in their school and classes
+ *  - student → see studentScope()
  *  - admin   → every shared one (admins are global and hold no class, so the
  *              student rule would otherwise show them nothing)
  */
@@ -156,7 +169,7 @@ async function readScope(
 ): Promise<Record<string, unknown>> {
   if (role === "teacher") return { userId };
   if (role === "admin") return { sharedWithStudents: true };
-  return { sharedWithStudents: true, userId: { $in: await sharingTeacherIds(userId) } };
+  return studentScope(userId);
 }
 
 export async function GET(req: Request) {
@@ -250,9 +263,10 @@ export async function PATCH(req: Request) {
       });
     }
 
-    const { toolKey, sharedWithStudents } = (await req.json()) as {
+    const { toolKey, sharedWithStudents, classIds } = (await req.json()) as {
       toolKey?: string;
       sharedWithStudents?: boolean;
+      classIds?: unknown;
     };
 
     if (!toolKey || typeof sharedWithStudents !== "boolean") {
@@ -264,9 +278,31 @@ export async function PATCH(req: Request) {
 
     await connectDB();
 
+    // Turning sharing off keeps the saved classes, so sharing again starts from
+    // the last choice. Turning it on needs at least one class at the teacher's
+    // school in the current year.
+    const update: Record<string, unknown> = { sharedWithStudents };
+    if (sharedWithStudents) {
+      if (!Array.isArray(classIds)) {
+        return new Response(JSON.stringify({ error: "請選擇要分享的班別" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const { classes } = await shareableClasses(session.userId);
+      const chosen = pickShareableClassIds(classIds, classes);
+      if (chosen.length === 0) {
+        return new Response(JSON.stringify({ error: "請選擇最少一個本校班別" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      update.sharedClassIds = chosen;
+    }
+
     const doc = await HtmlContent.findOneAndUpdate(
       { userId: session.userId, toolKey: toolKey.trim() },
-      { $set: { sharedWithStudents } },
+      { $set: update },
       { returnDocument: "after" }
     );
 
@@ -280,6 +316,7 @@ export async function PATCH(req: Request) {
     return Response.json({
       toolKey: doc.toolKey,
       sharedWithStudents: !!doc.sharedWithStudents,
+      sharedClassIds: doc.sharedClassIds ? doc.sharedClassIds.map(String) : null,
       updatedAt: doc.updatedAt,
     });
   } catch (error) {
