@@ -156,7 +156,7 @@ services:
 
   # ---------- NGINX Reverse Proxy ----------
   nginx:
-    image: nginx:alpine
+    image: nginx:1.30.8
     restart: unless-stopped
     deploy:
       resources:
