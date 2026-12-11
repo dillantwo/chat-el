@@ -3,7 +3,7 @@
 import { ReactNode, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Building2, ClipboardList, FolderDown, GraduationCap, Library, Loader2, LogOut, Megaphone, ShieldCheck, Users, Wrench } from "lucide-react";
+import { BarChart3, Building2, ClipboardList, Database, FolderDown, GraduationCap, Library, Loader2, LogOut, Megaphone, ShieldCheck, Users, Wrench } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/admin/schools", label: "學校管理", icon: Building2, accent: "#7a3dff" },
   { href: "/admin/classes", label: "班級管理", icon: GraduationCap, accent: "#00a81b" },
   { href: "/admin/users", label: "使用者管理", icon: Users, accent: "#ff6b00" },
+  { href: "/admin/student-data", label: "學生數據", icon: Database, accent: "#65a30d" },
   { href: "/admin/token-usage", label: "用量分析", icon: BarChart3, accent: "#ed52cb" },
   { href: "/admin/toolbox", label: "工具管理", icon: Wrench, accent: "#0891b2" },
   { href: "/admin/materials", label: "資源庫", icon: Library, accent: "#d97706" },
