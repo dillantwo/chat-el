@@ -11,6 +11,7 @@ import {
 import StudentDataBrowser from "@/components/student-data/StudentDataBrowser";
 import { STUDENT_DATA_CATALOG, type StudentDataSubject } from "@/lib/student-data";
 import { basePath, cn } from "@/lib/utils";
+import { sortSchoolsByPinyin } from "@/lib/school-sort";
 
 interface SchoolRow {
   id: string;
@@ -94,7 +95,7 @@ export default function AdminStudentDataPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="">全部學校</SelectItem>
-              {schools.map((s) => (
+              {sortSchoolsByPinyin(schools).map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.name}
                 </SelectItem>
