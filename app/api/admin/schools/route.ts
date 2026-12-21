@@ -6,7 +6,6 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { ALL_SUBJECTS, type Subject } from "@/models/User";
 import { sanitizeDisabledTopics, sanitizeEnabledTopics } from "@/lib/topics";
 import { isDuplicateKeyError } from "@/lib/duplicate-key";
-import { sortByPinyinName } from "@/lib/school-sort";
 
 function sanitizeSubjects(input: unknown): Subject[] {
   if (!Array.isArray(input)) return [];
@@ -20,7 +19,7 @@ export async function GET() {
   }
 
   await connectDB();
-  const schools = sortByPinyinName(await School.find().lean());
+  const schools = await School.find().sort({ createdAt: -1 }).lean();
 
   // Attach a user count per school
   const counts = await User.aggregate<{ _id: unknown; count: number }>([

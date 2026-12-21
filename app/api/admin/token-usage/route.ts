@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { requireAdmin } from "@/lib/admin-auth";
 import { School } from "@/models/School";
-import { sortByPinyinName } from "@/lib/school-sort";
 import {
   buildUsageReport,
   loadUserDirectory,
@@ -42,7 +41,7 @@ export async function GET(req: NextRequest) {
 
     const [directory, schools] = await Promise.all([
       loadUserDirectory(),
-      School.find().select("name code").lean().then(sortByPinyinName),
+      School.find().select("name code").sort({ name: 1 }).lean(),
     ]);
 
     const report = await buildUsageReport(filters, directory, { userLimit });
